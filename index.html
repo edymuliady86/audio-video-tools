@@ -4636,7 +4636,331 @@
           processedSamples++;
         }
       };
-// ... existing code ... -->
+
+      const CHUNK_BYTES = 8 * 1024 * 1024;
+      for (let offset = 0; offset < file.size; offset += CHUNK_BYTES) {
+        if (demuxError || state.cancelExportRequested) break;
+        await waitWhileDocumentHidden();
+        const end = Math.min(file.size, offset + CHUNK_BYTES);
+        const buf = await file.slice(offset, end).arrayBuffer();
+        buf.fileStart = offset;
+        mp4boxfile.appendBuffer(buf);
+        if (mp4boxfile.stream && Array.isArray(mp4boxfile.stream.buffers) && mp4boxfile.stream.buffers.length > 2) {
+          mp4boxfile.stream.buffers.splice(0, mp4boxfile.stream.buffers.length - 1);
+        }
+        if (onProgress) {
+          onProgress(48 + (offset / file.size) * 24, `Menyalin frame video asli (${Math.round((offset / file.size) * 100)}%)...`);
+        }
+        await yieldToUi();
+      }
+      mp4boxfile.flush();
+
+      if (state.cancelExportRequested) throw new Error('CANCELLED');
+      if (demuxError) throw demuxError;
+      if (!isReady || !muxer || processedSamples === 0) {
+        throw new Error('NO_SAMPLES_EXTRACTED_FROM_MP4');
+      }
+
+      if (onProgress) onProgress(74, 'Mengodekan audio jernih ke AAC...');
+
+      let encoderError = null;
+      const audioEncoder = new AudioEncoder({
+        output: (chunk, meta) => {
+          muxer.addAudioChunk(chunk, meta);
+        },
+        error: (e) => {
+          encoderError = e;
+        }
+      });
+      audioEncoder.configure(audioConfig);
+
+      const startAudioSample = Math.min(renderedAudio.length, Math.floor(actualStartSec * sampleRate));
+      const endAudioSample = isFinite(actualEndSec)
+        ? Math.min(renderedAudio.length, Math.ceil(actualEndSec * sampleRate))
+        : renderedAudio.length;
+      const totalAudioFrames = Math.max(0, endAudioSample - startAudioSample);
+      const FRAME_BLOCK = 4096;
+
+      for (let pos = 0; pos < totalAudioFrames; pos += FRAME_BLOCK) {
+        if (encoderError || state.cancelExportRequested) break;
+        await waitWhileDocumentHidden();
+        const frameCount = Math.min(FRAME_BLOCK, totalAudioFrames - pos);
+        const planarData = renderedAudio.readPlanarRange
+          ? renderedAudio.readPlanarRange(startAudioSample + pos, frameCount)
+          : (() => {
+              const arr = new Float32Array(frameCount * numChannels);
+              for (let c = 0; c < numChannels; c++) {
+                arr.set(renderedAudio.getChannelData(c).subarray(startAudioSample + pos, startAudioSample + pos + frameCount), c * frameCount);
+              }
+              return arr;
+            })();
+
+        const audioData = new AudioData({
+          format: 'f32-planar',
+          sampleRate,
+          numberOfFrames: frameCount,
+          numberOfChannels: numChannels,
+          timestamp: Math.round((pos / sampleRate) * 1_000_000),
+          data: planarData
+        });
+        audioEncoder.encode(audioData);
+        audioData.close();
+
+        if (audioEncoder.encodeQueueSize > 8) {
+          await yieldToUi();
+        }
+        if (onProgress && pos % (FRAME_BLOCK * 25) === 0) {
+          onProgress(74 + (pos / Math.max(1, totalAudioFrames)) * 20, 'Mengodekan trek audio AAC...');
+        }
+      }
+
+      await audioEncoder.flush();
+      audioEncoder.close();
+
+      if (state.cancelExportRequested) throw new Error('CANCELLED');
+      if (encoderError) throw encoderError;
+
+      if (onProgress) onProgress(96, 'Menyelesaikan pengemasan kontainer MP4...');
+      muxer.finalize();
+
+      if (writableStream) {
+        await writableStream.close();
+        return null;
+      }
+      return new Blob([muxer.target.buffer], { type: 'video/mp4' });
+    }
+
+    // Export Video (.MP4) — Direct Stream Copy + Smart Auto-Split for Large Files
+    el.btnExportVideo.addEventListener('click', async () => {
+      if (state.isExporting) return;
+      if (!state.file) {
+        showToast('Unggah file video terlebih dahulu sebelum mengekspor.');
+        return;
+      }
+
+      const mode = el.exportVideoMode.value;
+      const MAX_MOBILE_BLOB_BYTES = 950 * 1024 * 1024;
+      let diskWritable = null;
+
+      // Request save picker immediately inside user gesture if file > 950MB and API is available
+      if (mode === 'bypass_fast' && state.file.size > MAX_MOBILE_BLOB_BYTES && 'showSaveFilePicker' in window) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: `${getBaseFileName()}_jernih.mp4`,
+            types: [{ description: 'MP4 Video', accept: { 'video/mp4': ['.mp4'] } }]
+          });
+          diskWritable = await handle.createWritable();
+        } catch (pickerErr) {
+          if (pickerErr && pickerErr.name === 'AbortError') return;
+          diskWritable = null;
+        }
+      }
+
+      await startExportProgress('Memulai pemrosesan video...');
+
+      try {
+        const renderedAudio = await renderProcessedAudioBuffer((pct, msg) => {
+          updateExportProgress(pct, msg);
+        });
+
+        if (mode === 'bypass_fast') {
+          const durSec = getSafeDuration(el.mediaPlayer) || renderedAudio.duration || 0;
+          const needsSplit = !diskWritable && state.file.size > MAX_MOBILE_BLOB_BYTES && durSec > 0;
+
+          if (!needsSplit) {
+            const mp4Blob = await remuxOriginalVideoWithCleanedAudio(
+              state.file,
+              renderedAudio,
+              (pct, msg) => updateExportProgress(pct, msg),
+              diskWritable,
+              null
+            );
+            updateExportProgress(100, 'Video MP4 jernih selesai dibuat!');
+            if (mp4Blob) {
+              triggerDownload(mp4Blob, `${getBaseFileName()}_jernih.mp4`);
+            }
+            showToast('Video MP4 berhasil diekspor dengan audio jernih!');
+          } else {
+            const numParts = Math.max(2, Math.ceil(state.file.size / MAX_MOBILE_BLOB_BYTES));
+            const partDur = durSec / numParts;
+            for (let partIdx = 0; partIdx < numParts; partIdx++) {
+              if (state.cancelExportRequested) throw new Error('CANCELLED');
+              const startSec = partIdx * partDur;
+              const endSec = partIdx === numParts - 1 ? durSec + 2 : (partIdx + 1) * partDur;
+              const partBlob = await remuxOriginalVideoWithCleanedAudio(
+                state.file,
+                renderedAudio,
+                (pct, msg) => {
+                  const overall = ((partIdx + pct / 100) / numParts) * 100;
+                  updateExportProgress(overall, `[Bagian ${partIdx + 1}/${numParts}] ${msg}`);
+                },
+                null,
+                { startSec, endSec }
+              );
+              if (partBlob) {
+                triggerDownload(partBlob, `${getBaseFileName()}_bagian${partIdx + 1}_dari_${numParts}.mp4`);
+                await new Promise((r) => setTimeout(r, 700));
+              }
+            }
+            updateExportProgress(100, `Selesai! ${numParts} bagian MP4 telah diunduh.`);
+            showToast(`Video besar berhasil dibagi menjadi ${numParts} bagian MP4 yang aman untuk memori HP!`);
+          }
+        } else {
+          // Full Visual Render Mode via Canvas + MediaRecorder
+          const player = el.mediaPlayer;
+          const wasPaused = player.paused;
+          if (!wasPaused) player.pause();
+
+          const vw = player.videoWidth || 1280;
+          const vh = player.videoHeight || 720;
+          const targetH = mode === 'render_fast' ? Math.min(720, vh) : vh;
+          const targetW = Math.round((vw / vh) * targetH);
+          const fps = mode === 'render_fast' ? 24 : 30;
+
+          const renderCanvas = document.createElement('canvas');
+          renderCanvas.width = targetW;
+          renderCanvas.height = targetH;
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const renderCtx = new AudioCtx();
+          const dest = renderCtx.createMediaStreamDestination();
+
+          const bufSrc = renderCtx.createBufferSource();
+          if (renderedAudio.readPlanarRange) {
+            const fullBuf = renderCtx.createBuffer(renderedAudio.numberOfChannels, renderedAudio.length, renderedAudio.sampleRate);
+            const planar = renderedAudio.readPlanarRange(0, renderedAudio.length);
+            for (let c = 0; c < renderedAudio.numberOfChannels; c++) {
+              fullBuf.getChannelData(c).set(planar.subarray(c * renderedAudio.length, (c + 1) * renderedAudio.length));
+            }
+            bufSrc.buffer = fullBuf;
+          } else {
+            bufSrc.buffer = renderedAudio;
+          }
+          bufSrc.connect(dest);
+
+          const canvasStream = renderCanvas.captureStream(fps);
+          const combinedStream = new MediaStream([
+            ...canvasStream.getVideoTracks(),
+            ...dest.stream.getAudioTracks()
+          ]);
+
+          const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1,mp4a.40.2')
+            ? 'video/mp4;codecs=avc1,mp4a.40.2'
+            : (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm');
+
+          const recorder = new MediaRecorder(combinedStream, {
+            mimeType: mime,
+            videoBitsPerSecond: mode === 'render_fast' ? 3_500_000 : 6_500_000
+          });
+          const chunks = [];
+          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+
+          const stoppedPromise = new Promise((resolve) => {
+            recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
+          });
+
+          player.currentTime = 0;
+          await new Promise((r) => { player.onseeked = r; });
+
+          recorder.start(500);
+          bufSrc.start(0);
+          await player.play();
+
+          const totalDur = getSafeDuration(player) || renderedAudio.duration || 1;
+          const useFastGpu = mode === 'render_fast';
+
+          await new Promise((resolve) => {
+            function drawLoop() {
+              if (state.cancelExportRequested || player.ended || player.currentTime >= totalDur - 0.05) {
+                resolve();
+                return;
+              }
+              renderSingleVideoFrame(player, renderCanvas, true, useFastGpu);
+              const pct = 45 + (player.currentTime / totalDur) * 50;
+              updateExportProgress(pct, `Merender visual video (${Math.round((player.currentTime / totalDur) * 100)}%)...`);
+              requestAnimationFrame(drawLoop);
+            }
+            drawLoop();
+          });
+
+          player.pause();
+          try { bufSrc.stop(); } catch (_) {}
+          recorder.stop();
+          const outBlob = await stoppedPromise;
+          await renderCtx.close();
+
+          if (state.cancelExportRequested) throw new Error('CANCELLED');
+          const extOut = mime.includes('mp4') ? 'mp4' : 'webm';
+          updateExportProgress(100, 'Render video selesai!');
+          triggerDownload(outBlob, `${getBaseFileName()}_enhanced.${extOut}`);
+          showToast(`Video berhasil dirender ke format .${extOut.toUpperCase()}!`);
+        }
+      } catch (err) {
+        if (err && err.message === 'CANCELLED') {
+          showToast('Proses ekspor video dibatalkan.');
+        } else {
+          showDetailedError({
+            code: 'EXPORT_VIDEO_ERROR',
+            title: 'Gagal Mengekspor Video',
+            explanation: 'Terjadi kendala saat menyusun ulang kontainer MP4 atau mendekode trek video/audio.',
+            solution: 'Pastikan file berformat MP4 standar (H.264/HEVC + AAC) dan gunakan mode Super Cepat — Bypass Video.',
+            rawDetails: err && err.message ? err.message : String(err),
+            allowAudioOnlyFallback: true
+          });
+        }
+      } finally {
+        if (diskWritable) {
+          try { await diskWritable.close(); } catch (_) {}
+        }
+        await endExportProgress();
+      }
+    });
+
+    // =========================================================================
+    // 15. INITIALIZATION & PWA INSTALL PROMPT
+    // =========================================================================
+    (function initApp() {
+      const restored = restoreSettingsFromStorage();
+      if (!restored) {
+        applyPreset('podcast', true);
+        setVideoEnhancerEnabled(false, true);
+      }
+
+      try {
+        const manifestObj = {
+          name: 'Studio Penjernih Audio & Video — by : Edy Labon',
+          short_name: 'Penjernih Studio',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#090d16',
+          theme_color: '#090d16',
+          icons: [{
+            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230284c7'/%3E%3Cpath d='M54 96h12v24H54zm21-24h12v72H75zm21-18h12v108H96zm21 27h12v54h-12zm21 12h12v30h-12z' fill='%23ffffff'/%3E%3C/svg%3E",
+            sizes: '192x192',
+            type: 'image/svg+xml'
+          }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+      } catch (_) {}
+
+      let deferredPrompt = null;
+      const btnInstall = document.getElementById('btn-install-pwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (btnInstall) btnInstall.classList.remove('hidden');
+      });
+      if (btnInstall) {
+        btnInstall.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          btnInstall.classList.add('hidden');
+        });
+      }
       window.addEventListener('appinstalled', () => {
         if (btnInstall) btnInstall.classList.add('hidden');
       });
@@ -4644,4 +4968,3 @@
   </script>
 </body>
 </html>
-```
