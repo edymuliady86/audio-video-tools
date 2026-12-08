@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -4592,7 +4593,9 @@
         if (!muxer || demuxError) return;
         for (let i = 0; i < samples.length; i++) {
           const s = samples[i];
-          const sampleSec = s.cts / timescale;
+          const dtsVal = (typeof s.dts === 'number') ? s.dts : s.cts;
+          const ctsVal = (typeof s.cts === 'number') ? s.cts : dtsVal;
+          const sampleSec = dtsVal / timescale;
 
           if (timeRange) {
             if (!firstKeyFound) {
@@ -4610,18 +4613,19 @@
           }
 
           const relSec = Math.max(0, sampleSec - actualStartSec);
-          const tsUs = Math.round(relSec * 1_000_000);
+          const dtsUs = Math.round(relSec * 1_000_000);
+          const ctsOffsetUs = Math.round(((ctsVal - dtsVal) / timescale) * 1_000_000);
           const durUs = Math.max(1, Math.round((s.duration / timescale) * 1_000_000));
           const rawChunk = new EncodedVideoChunk({
             type: s.is_sync ? 'key' : 'delta',
-            timestamp: tsUs,
+            timestamp: dtsUs,
             duration: durUs,
             data: s.data
           });
           const meta = (processedSamples === 0 && descriptionBox)
             ? { decoderConfig: { codec: videoTrack.codec, description: descriptionBox } }
             : undefined;
-          muxer.addVideoChunk(rawChunk, meta);
+          muxer.addVideoChunk(rawChunk, meta, ctsOffsetUs);
           processedSamples++;
         }
       };
