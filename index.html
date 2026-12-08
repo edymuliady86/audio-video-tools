@@ -13,9 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
   <style>
-    :root {
-      color-scheme: dark;
-    }
+    :root { color-scheme: dark; }
     body {
       background-color: #090d16;
       color: #f1f5f9;
@@ -123,21 +121,18 @@
         <video id="media-player" class="hidden" playsinline crossorigin="anonymous"></video>
         <canvas id="preview-canvas" class="w-full h-full object-contain"></canvas>
 
-        <!-- Split Screen Slider Overlay (Active when Video Enhancer ON) -->
         <div id="split-line" class="hidden absolute top-0 bottom-0 w-0.5 bg-sky-400 shadow-[0_0_12px_#38bdf8] pointer-events-none" style="left: 50%;">
           <span class="absolute top-2 -translate-x-1/2 bg-slate-950/90 text-[10px] text-sky-300 px-2 py-0.5 rounded border border-sky-500/40 whitespace-nowrap">
             Asli | Jernih
           </span>
         </div>
 
-        <!-- Audio Visualizer Placeholder -->
         <div id="audio-only-badge" class="hidden flex-col items-center gap-2 text-slate-400">
           <span class="text-4xl">🎧</span>
           <span class="text-xs font-medium">Mode Pratinjau Audio Studio</span>
         </div>
       </div>
 
-      <!-- Timeline & Controls -->
       <div class="p-4 space-y-3 bg-slate-900/90 border-t border-slate-800">
         <div class="flex items-center gap-3">
           <span id="time-current" class="text-xs font-mono text-slate-300 w-14">00:00</span>
@@ -187,7 +182,6 @@
         </button>
       </div>
 
-      <!-- Audio Presets -->
       <div>
         <label class="block text-xs font-semibold text-slate-300 mb-2">Preset Suara Cepat:</label>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -198,7 +192,6 @@
         </div>
       </div>
 
-      <!-- Sliders -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
           <div class="flex justify-between text-xs">
@@ -303,7 +296,6 @@
         </p>
       </div>
 
-      <!-- Export Mode Selector -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 space-y-1">
           <label class="text-xs font-semibold text-slate-300">Strategi Pemrosesan Video:</label>
@@ -317,14 +309,13 @@
         <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 space-y-1">
           <label class="text-xs font-semibold text-slate-300">Ukuran Maksimal Per File (Anti-Crash HP):</label>
           <select id="split-size-select" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
-            <option value="auto">Otomatis (Simpan Utuh di Chrome / Split 950MB di WebView)</option>
-            <option value="950">Paksa Auto-Split Per ~950 MB (Aman untuk Semua HP)</option>
+            <option value="auto">Otomatis (Simpan Utuh di Chrome / Split 920MB jika Perlu)</option>
+            <option value="950">Paksa Auto-Split Per ~920 MB (Aman untuk Semua HP)</option>
             <option value="full">1 File Utuh Tanpa Potong (Gunakan Disk Streaming)</option>
           </select>
         </div>
       </div>
 
-      <!-- Progress Box -->
       <div id="export-progress-box" class="hidden bg-slate-950/90 border border-sky-500/40 rounded-xl p-4 space-y-2">
         <div class="flex justify-between text-xs">
           <span id="export-status-text" class="font-semibold text-sky-300">Menyiapkan pemrosesan...</span>
@@ -336,13 +327,11 @@
         <p id="export-sub-note" class="text-[11px] text-slate-400">Jangan menutup tab atau mengunci layar HP saat proses berjalan.</p>
       </div>
 
-      <!-- Diagnostic Error Box -->
       <div id="export-error-box" class="hidden bg-rose-950/70 border border-rose-500/50 rounded-xl p-4 space-y-2 text-xs">
         <p class="font-bold text-rose-300">⚠️ Informasi Pemrosesan:</p>
         <pre id="export-error-log" class="whitespace-pre-wrap font-mono text-[11px] text-rose-200 bg-black/40 p-2.5 rounded-lg overflow-x-auto"></pre>
       </div>
 
-      <!-- Action Buttons -->
       <div class="flex flex-wrap gap-3 pt-1">
         <button id="btn-export-video" class="flex-1 min-w-[210px] py-3 px-4 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-sky-600/20 transition">
           ⚡ Ekspor Video Cepat (.MP4)
@@ -354,14 +343,12 @@
     </section>
   </main>
 
-  <!-- Footer -->
   <footer class="border-t border-slate-800/80 py-3.5 px-4 text-center text-xs text-slate-500">
     Studio Penjernih Audio &amp; Video • <strong class="text-slate-300">by : Edy Labon</strong> • Pemrosesan Lokal 100% di Perangkat Anda
   </footer>
 
   <script>
     (() => {
-      // 1. PWA Manifest Setup
       const manifestData = {
         name: "Studio Penjernih Audio & Video - Edy Labon",
         short_name: "Studio Penjernih",
@@ -395,7 +382,6 @@
         btnInstallPwa.classList.add("hidden");
       });
 
-      // 2. Application State
       const state = {
         file: null,
         objectUrl: null,
@@ -411,7 +397,6 @@
       const isAndroidWebView = /; wv\)/i.test(navigator.userAgent);
       const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-      // DOM Elements
       const el = {
         fileInputMain: document.getElementById("file-input-main"),
         fileInputHeader: document.getElementById("file-input-header"),
@@ -450,7 +435,6 @@
 
       el.envBadge.textContent = isAndroidWebView ? "Android WebView (Auto-Split Siap)" : (isMobile ? "Chrome Mobile Ready" : "Desktop Studio Ready");
 
-      // Prevent accidental close during export
       window.addEventListener("beforeunload", (e) => {
         if (state.isExporting) {
           e.preventDefault();
@@ -458,7 +442,6 @@
         }
       });
 
-      // Wake Lock helper
       let wakeLock = null;
       async function requestWakeLock() {
         try {
@@ -476,7 +459,6 @@
         el.wakeBadge.classList.add("hidden");
       }
 
-      // 3. Web Audio Real-time Graph
       let audioCtx = null;
       let mediaSourceNode = null;
       let hpFilter, presenceFilter, lpFilter, compressorNode, gainNode, monitorGainNode;
@@ -538,7 +520,6 @@
         monitorGainNode.gain.value = Number(el.masterMonitorVol.value) / 100;
       }
 
-      // 4. File Selection Handler
       function formatBytes(bytes) {
         if (bytes >= 1024 ** 3) return (bytes / (1024 ** 3)).toFixed(2) + " GB";
         return (bytes / (1024 ** 2)).toFixed(1) + " MB";
@@ -569,7 +550,6 @@
         el.playerSection.classList.remove("hidden");
         el.studioTabs.classList.remove("hidden");
 
-        // Show active tab
         document.querySelectorAll(".tab-btn").forEach((b) => {
           if (b.classList.contains("active")) {
             document.getElementById(b.dataset.tab).classList.remove("hidden");
@@ -607,7 +587,6 @@
       el.fileInputMain.addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
       el.fileInputHeader.addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
 
-      // 5. Canvas Video Preview Loop
       const ctx = el.canvas.getContext("2d", { alpha: false });
       function renderPreviewFrame() {
         if (!state.isVideo || el.mediaPlayer.readyState < 2) return;
@@ -645,7 +624,6 @@
       }
       requestAnimationFrame(previewLoop);
 
-      // Transport Controls
       el.btnPlayPause.addEventListener("click", () => {
         ensureAudioGraph();
         if (el.mediaPlayer.paused) {
@@ -678,7 +656,6 @@
 
       el.masterMonitorVol.addEventListener("input", applyAudioParams);
 
-      // Tabs
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelectorAll(".tab-btn").forEach((b) => {
@@ -695,7 +672,6 @@
         });
       });
 
-      // Audio Controls & Presets
       function bindSlider(id, valId, suffix, prefix, obj, key, cb) {
         const inp = document.getElementById(id);
         const lbl = document.getElementById(valId);
@@ -739,7 +715,6 @@
         setAudioPreset(100, 5.0, 14000, 3.5);
       });
 
-      // Video Enhancer Controls
       el.toggleVideoEnhance.addEventListener("change", () => {
         state.videoEnhance = el.toggleVideoEnhance.checked;
         if (state.videoEnhance) {
@@ -782,7 +757,6 @@
         renderPreviewFrame();
       });
 
-      // 6. Export Utilities (Streaming MP4 Demux + Offline Audio DSP + Smart Auto-Split)
       function updateExportProgress(pct, statusText) {
         el.exportProgressBox.classList.remove("hidden");
         const clamped = Math.max(0, Math.min(100, Math.round(pct)));
@@ -795,14 +769,10 @@
         el.exportErrorBox.classList.remove("hidden");
         const now = new Date().toLocaleString("id-ID");
         el.exportErrorLog.textContent =
-          `Waktu        : ${now}
-` +
-          `Kode         : ${code}
-` +
-          `Nama File    : ${state.file ? state.file.name : "-"}
-` +
-          `Ukuran       : ${state.file ? formatBytes(state.file.size) : "-"}
-` +
+          `Waktu        : ${now}\n` +
+          `Kode         : ${code}\n` +
+          `Nama File    : ${state.file ? state.file.name : "-"}\n` +
+          `Ukuran       : ${state.file ? formatBytes(state.file.size) : "-"}\n` +
           `Detail Teknis: ${detail}`;
       }
 
@@ -822,7 +792,6 @@
         setTimeout(() => URL.revokeObjectURL(url), 15000);
       }
 
-      // Process an AudioBuffer through OfflineAudioContext DSP chain
       async function processAudioBufferOffline(inputBuffer) {
         const offlineCtx = new OfflineAudioContext(
           inputBuffer.numberOfChannels,
@@ -867,7 +836,6 @@
         return await offlineCtx.startRendering();
       }
 
-      // Encode AudioBuffer to 16-bit PCM WAV Blob
       function audioBufferToWavBlob(buffer) {
         const numCh = buffer.numberOfChannels;
         const sampleRate = buffer.sampleRate;
@@ -907,7 +875,6 @@
         return new Blob([out], { type: "audio/wav" });
       }
 
-      // Stream-demux MP4 tracks in 12 MB slices without loading full 2.8 GB into RAM
       async function demuxMp4FileInChunks(file, onProgress) {
         return new Promise(async (resolve, reject) => {
           if (typeof MP4Box === "undefined") {
@@ -967,7 +934,7 @@
           };
 
           try {
-            const CHUNK_SIZE = 12 * 1024 * 1024; // 12 MB per slice
+            const CHUNK_SIZE = 12 * 1024 * 1024;
             let offset = 0;
             while (offset < file.size) {
               const slice = file.slice(offset, offset + CHUNK_SIZE);
@@ -986,7 +953,6 @@
         });
       }
 
-      // Export WAV button handler
       el.btnExportWav.addEventListener("click", async () => {
         if (!state.file || state.isExporting) return;
         state.isExporting = true;
@@ -1020,25 +986,51 @@
         }
       });
 
-      // Main Fast MP4 Stream-Copy + Smart Auto-Split Exporter
       el.btnExportVideo.addEventListener("click", async () => {
         if (!state.file || state.isExporting) return;
+
+        const isMp4Container = /\.mp4$|\.m4v$|\.mov$/i.test(state.file.name) || state.file.type === "video/mp4";
+        if (!isMp4Container) {
+          showExportError("FORMAT_INFO", "Direct Stream Copy hanya mendukung kontainer MP4/MOV (H.264/HEVC).");
+          return;
+        }
+
+        if (typeof Mp4Muxer === "undefined" || typeof AudioDecoder === "undefined" || typeof AudioEncoder === "undefined") {
+          showExportError("BROWSER_API_INFO", "Browser ini belum mendukung WebCodecs AudioDecoder/AudioEncoder atau MP4-Muxer.");
+          return;
+        }
+
+        const splitPreference = el.splitSizeSelect.value;
+        const MAX_PART_BYTES = 920 * 1024 * 1024;
+        let diskWritable = null;
+        let useAutoSplit = false;
+
+        // CRITICAL FIX: Call showSaveFilePicker IMMEDIATELY inside the click user-gesture before any async work!
+        if (splitPreference === "950") {
+          useAutoSplit = true;
+        } else if (state.file.size > MAX_PART_BYTES && !isAndroidWebView && "showSaveFilePicker" in window) {
+          try {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: `${getBaseFileName()}_jernih.mp4`,
+              types: [{ description: "MP4 Video", accept: { "video/mp4": [".mp4"] } }]
+            });
+            diskWritable = await handle.createWritable();
+          } catch (pickerErr) {
+            if (pickerErr && pickerErr.name === "AbortError") {
+              return; // User cancelled save dialog
+            }
+            // Fallback cleanly to Auto-Split if picker is blocked/unsupported on this Android build
+            useAutoSplit = true;
+          }
+        } else if (state.file.size > MAX_PART_BYTES) {
+          useAutoSplit = true;
+        }
+
         state.isExporting = true;
         el.exportErrorBox.classList.add("hidden");
         await requestWakeLock();
 
         try {
-          const isMp4Container = /\.mp4$|\.m4v$|\.mov$/i.test(state.file.name) || state.file.type === "video/mp4";
-          if (!isMp4Container) {
-            throw new Error(
-              "Direct Stream Copy hanya mendukung kontainer MP4/MOV (H.264/HEVC). Konversi file sumber ke MP4 terlebih dahulu."
-            );
-          }
-
-          if (typeof Mp4Muxer === "undefined" || typeof AudioDecoder === "undefined" || typeof AudioEncoder === "undefined") {
-            throw new Error("Browser ini belum mendukung WebCodecs AudioDecoder/AudioEncoder atau MP4-Muxer.");
-          }
-
           updateExportProgress(5, "Memindai struktur MP4 secara streaming (hemat RAM)...");
           const demuxed = await demuxMp4FileInChunks(state.file, (pct) => {
             updateExportProgress(5 + pct * 0.25, `Membaca sampel video & audio (${Math.round(pct)}%)...`);
@@ -1049,14 +1041,6 @@
             throw new Error("Trek video H.264/HEVC tidak ditemukan di dalam file MP4 ini.");
           }
 
-          // Determine split strategy (Smart Auto-Split for WebView or > 1.1 GB)
-          const splitPreference = el.splitSizeSelect.value;
-          const MAX_PART_BYTES = 920 * 1024 * 1024; // ~920 MB per part safe for WebView RAM
-          const needsAutoSplit =
-            splitPreference === "950" ||
-            (splitPreference === "auto" && (isAndroidWebView || !("showSaveFilePicker" in window)) && state.file.size > MAX_PART_BYTES);
-
-          // Build part ranges by keyframe indices
           const keyframeIndices = [];
           for (let i = 0; i < videoSamples.length; i++) {
             if (videoSamples[i].is_sync) keyframeIndices.push(i);
@@ -1064,7 +1048,7 @@
           if (keyframeIndices.length === 0 || keyframeIndices[0] !== 0) keyframeIndices.unshift(0);
 
           const parts = [];
-          if (!needsAutoSplit) {
+          if (!useAutoSplit || diskWritable) {
             parts.push({ startSample: 0, endSample: videoSamples.length });
           } else {
             let partStart = 0;
@@ -1083,17 +1067,6 @@
               accBytes += gopBytes;
             }
             parts.push({ startSample: partStart, endSample: videoSamples.length });
-          }
-
-          // Optional FileSystemWritableFileStream for single huge file in desktop/Chrome
-          let diskWritable = null;
-          if (parts.length === 1 && state.file.size > MAX_PART_BYTES && "showSaveFilePicker" in window) {
-            updateExportProgress(32, "Pilih lokasi simpan di penyimpanan perangkat...");
-            const handle = await window.showSaveFilePicker({
-              suggestedName: `${getBaseFileName()}_jernih.mp4`,
-              types: [{ description: "MP4 Video", accept: { "video/mp4": [".mp4"] } }]
-            });
-            diskWritable = await handle.createWritable();
           }
 
           const vCodec = videoTrack.codec.startsWith("hev") || videoTrack.codec.startsWith("hvc") ? "hevc" : "avc";
@@ -1135,7 +1108,6 @@
               firstTimestampBehavior: "offset"
             });
 
-            // 1. Copy Video Samples directly (Zero Re-encoding!)
             for (let s = part.startSample; s < part.endSample; s++) {
               const smp = videoSamples[s];
               const chunkData = new Uint8Array(smp.data);
@@ -1162,7 +1134,6 @@
               }
             }
 
-            // 2. Decode -> Offline DSP Clean -> Re-encode AAC for this part's audio window
             if (audioTrack && audioSamples.length > 0) {
               updateExportProgress(basePct + 32 / parts.length, `Menjernihkan audio DSP${partLabel}...`);
 
