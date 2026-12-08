@@ -1,4 +1,4 @@
-html
+```html
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -4245,9 +4245,9 @@ html
         }
 
         try {
-          const SEGMENT_FRAMES = sampleRate * 300;
-          const outLeft = new Float32Array(totalDecodedFrames);
-          const outRight = numChannels > 1 ? new Float32Array(totalDecodedFrames) : outLeft;
+          // Process in 45-second DSP chunks & store in compact Int16Array segments (4x less RAM, zero 1.45GB single allocation!)
+          const SEGMENT_FRAMES = sampleRate * 45;
+          const int16Segments = [];
 
           let chunkIdx = 0;
           let chunkOffset = 0;
@@ -4316,10 +4316,19 @@ html
             source.start(0);
             const renderedSeg = await offlineCtx.startRendering();
 
-            outLeft.set(renderedSeg.getChannelData(0), globalWritePos);
-            if (numChannels > 1) {
-              outRight.set(renderedSeg.getChannelData(1), globalWritePos);
+            const r0 = renderedSeg.getChannelData(0);
+            const r1 = numChannels > 1 ? renderedSeg.getChannelData(1) : r0;
+            const i16L = new Int16Array(segLen);
+            const i16R = numChannels > 1 ? new Int16Array(segLen) : i16L;
+            for (let k = 0; k < segLen; k++) {
+              const s0 = Math.max(-1, Math.min(1, r0[k]));
+              i16L[k] = s0 < 0 ? s0 * 0x8000 : s0 * 0x7fff;
+              if (numChannels > 1) {
+                const s1 = Math.max(-1, Math.min(1, r1[k]));
+                i16R[k] = s1 < 0 ? s1 * 0x8000 : s1 * 0x7fff;
+              }
             }
+            int16Segments.push({ start: globalWritePos, length: segLen, left: i16L, right: i16R });
             globalWritePos += segLen;
 
             if (onProgress) {
@@ -4334,7 +4343,29 @@ html
             numberOfChannels: numChannels,
             length: totalDecodedFrames,
             duration: totalDecodedFrames / sampleRate,
-            getChannelData: (ch) => (ch === 0 ? outLeft : outRight)
+            readPlanarRange: (startSample, frameCount) => {
+              const planar = new Float32Array(frameCount * numChannels);
+              let remaining = frameCount;
+              let curSample = startSample;
+              let writeOffset = 0;
+
+              for (let sIdx = 0; sIdx < int16Segments.length && remaining > 0; sIdx++) {
+                const seg = int16Segments[sIdx];
+                if (curSample >= seg.start + seg.length) continue;
+                const localStart = Math.max(0, curSample - seg.start);
+                const take = Math.min(remaining, seg.length - localStart);
+                for (let k = 0; k < take; k++) {
+                  planar[writeOffset + k] = seg.left[localStart + k] / 32768;
+                  if (numChannels > 1) {
+                    planar[frameCount + writeOffset + k] = seg.right[localStart + k] / 32768;
+                  }
+                }
+                curSample += take;
+                writeOffset += take;
+                remaining -= take;
+              }
+              return planar;
+            }
           });
         } catch (_) {
           resolve(null);
