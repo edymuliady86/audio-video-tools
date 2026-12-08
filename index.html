@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -4581,7 +4582,7 @@
             sampleRate
           },
           fastStart: writableStream ? false : 'in-memory',
-          firstTimestampBehavior: 'permissive'
+          firstTimestampBehavior: 'offset'
         });
 
         isReady = true;
@@ -4594,7 +4595,6 @@
         for (let i = 0; i < samples.length; i++) {
           const s = samples[i];
           const dtsVal = (typeof s.dts === 'number') ? s.dts : s.cts;
-          const ctsVal = (typeof s.cts === 'number') ? s.cts : dtsVal;
           const sampleSec = dtsVal / timescale;
 
           if (timeRange) {
@@ -4619,19 +4619,17 @@
           }
           lastVideoDtsUs = dtsUs;
 
-          const ctsOffsetUs = Math.max(0, Math.round(((ctsVal - dtsVal) / timescale) * 1_000_000));
-          const ptsUs = dtsUs + ctsOffsetUs;
           const durUs = Math.max(1, Math.round((s.duration / timescale) * 1_000_000));
           const rawChunk = new EncodedVideoChunk({
             type: s.is_sync ? 'key' : 'delta',
-            timestamp: ptsUs,
+            timestamp: dtsUs,
             duration: durUs,
             data: s.data
           });
           const meta = (processedSamples === 0 && descriptionBox)
             ? { decoderConfig: { codec: videoTrack.codec, description: descriptionBox } }
             : undefined;
-          muxer.addVideoChunk(rawChunk, meta, ctsOffsetUs);
+          muxer.addVideoChunk(rawChunk, meta);
           processedSamples++;
         }
       };
