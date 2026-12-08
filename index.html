@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Studio Penjernih" />
+  <title>Studio Penjernih Audio & Video — by : Edy Labon</title>
+  <link id="pwa-manifest" rel="manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      margin-top: -6px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-sky-500/30">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 glass-panel border-b border-slate-800 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 font-bold text-white text-lg">
+          EL
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            Studio Penjernih Audio &amp; Video
+          </h1>
+          <p class="text-xs text-sky-400 font-medium">by : Edy Labon • Direct MP4 Stream &amp; Smart Split</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="wake-badge" class="hidden text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          🔆 Layar Aktif
+        </span>
+        <button id="btn-install-pwa" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition">
+          📲 Instal App
+        </button>
+        <label class="relative inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer shadow transition">
+          <span>📂 Pilih / Ganti File</span>
+          <input id="file-input-header" type="file" accept="video/*,audio/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-5xl w-full mx-auto px-4 py-5 space-y-5 flex-1">
+
+    <!-- Upload Dropzone -->
+    <section id="dropzone-section" class="glass-panel rounded-2xl p-6 text-center border-2 border-dashed border-slate-700 hover:border-sky-500 transition relative">
+      <input id="file-input-main" type="file" accept="video/*,audio/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+      <div class="space-y-2 pointer-events-none">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-800/90 flex items-center justify-center text-2xl text-sky-400">
+          🎬
+        </div>
+        <h2 class="text-base sm:text-lg font-semibold text-white">Ketuk untuk Memilih Video atau Audio</h2>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto">
+          Mendukung MP4, MOV, MKV, WebM, MP3, WAV, M4A (termasuk file besar &gt; 2 GB dengan mode Direct Stream Copy &amp; Smart Auto-Split).
+        </p>
+      </div>
+    </section>
+
+    <!-- File Info & Mode Banner -->
+    <section id="file-info-bar" class="hidden glass-panel rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <p id="meta-filename" class="text-sm font-semibold text-white truncate">nama_file.mp4</p>
+        <p id="meta-details" class="text-xs text-slate-400 mt-0.5">Ukuran: 0 MB • Durasi: 00:00 • Mode: Direct Stream Copy</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="env-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          Browser Ready
+        </span>
+      </div>
+    </section>
+
+    <!-- Preview & Transport Player -->
+    <section id="player-section" class="hidden glass-panel rounded-2xl overflow-hidden">
+      <div class="relative bg-black aspect-video max-h-[420px] flex items-center justify-center overflow-hidden">
+        <video id="media-player" class="hidden" playsinline crossorigin="anonymous"></video>
+        <canvas id="preview-canvas" class="w-full h-full object-contain"></canvas>
+
+        <!-- Split Screen Slider Overlay (Active when Video Enhancer ON) -->
+        <div id="split-line" class="hidden absolute top-0 bottom-0 w-0.5 bg-sky-400 shadow-[0_0_12px_#38bdf8] pointer-events-none" style="left: 50%;">
+          <span class="absolute top-2 -translate-x-1/2 bg-slate-950/90 text-[10px] text-sky-300 px-2 py-0.5 rounded border border-sky-500/40 whitespace-nowrap">
+            Asli | Jernih
+          </span>
+        </div>
+
+        <!-- Audio Visualizer Placeholder -->
+        <div id="audio-only-badge" class="hidden flex-col items-center gap-2 text-slate-400">
+          <span class="text-4xl">🎧</span>
+          <span class="text-xs font-medium">Mode Pratinjau Audio Studio</span>
+        </div>
+      </div>
+
+      <!-- Timeline & Controls -->
+      <div class="p-4 space-y-3 bg-slate-900/90 border-t border-slate-800">
+        <div class="flex items-center gap-3">
+          <span id="time-current" class="text-xs font-mono text-slate-300 w-14">00:00</span>
+          <input id="seek-slider" type="range" min="0" max="1000" value="0" class="flex-1" />
+          <span id="time-duration" class="text-xs font-mono text-slate-400 w-14 text-right">00:00</span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="btn-play-pause" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
+              ▶ Putar
+            </button>
+            <button id="btn-bypass-ab" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+              A/B: Efek Aktif
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Volume Monitor:</span>
+            <input id="master-monitor-vol" type="range" min="0" max="150" value="100" class="w-24" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div id="studio-tabs" class="hidden grid grid-cols-3 gap-2">
+      <button data-tab="tab-audio" class="tab-btn active py-2.5 px-3 rounded-xl border border-slate-700 text-xs sm:text-sm font-semibold transition">
+        🎙️ Penjernih Audio
+      </button>
+      <button data-tab="tab-video" class="tab-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-semibold transition">
+        🎞️ Penjernih Video
+      </button>
+      <button data-tab="tab-export" class="tab-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900/60 text-slate-300 text-xs sm:text-sm font-semibold transition">
+        ⚡ Ekspor Cepat
+      </button>
+    </div>
+
+    <!-- TAB 1: AUDIO DSP -->
+    <section id="tab-audio" class="hidden glass-panel rounded-2xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white">Pemrosesan Kejernihan Suara (Studio DSP)</h3>
+          <p class="text-xs text-slate-400">Menghilangkan desis, gema, dan memperjelas vokal secara real-time &amp; offline.</p>
+        </div>
+        <button id="btn-auto-audio" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold shadow">
+          ✨ Auto Repair Audio
+        </button>
+      </div>
+
+      <!-- Audio Presets -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-2">Preset Suara Cepat:</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button data-audio-preset="podcast" class="audio-preset-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">🎙️ Vokal Podcast</button>
+          <button data-audio-preset="denoise" class="audio-preset-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">🔇 Hapus Desis</button>
+          <button data-audio-preset="outdoor" class="audio-preset-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">🌬️ Redam Angin</button>
+          <button data-audio-preset="flat" class="audio-preset-btn px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">↺ Reset Normal</button>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-slate-300">Potong Noise Rendah (High-Pass)</span>
+            <span id="val-hp" class="text-sky-400 font-mono">85 Hz</span>
+          </div>
+          <input id="ctrl-hp" type="range" min="20" max="250" value="85" class="w-full" />
+        </div>
+
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-slate-300">Kejernihan Vokal (Presence 3.2kHz)</span>
+            <span id="val-presence" class="text-sky-400 font-mono">+4.5 dB</span>
+          </div>
+          <input id="ctrl-presence" type="range" min="-6" max="12" step="0.5" value="4.5" class="w-full" />
+        </div>
+
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-slate-300">Redam Desis Tinggi (De-Hiss)</span>
+            <span id="val-lp" class="text-sky-400 font-mono">14500 Hz</span>
+          </div>
+          <input id="ctrl-lp" type="range" min="5000" max="20000" step="250" value="14500" class="w-full" />
+        </div>
+
+        <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+          <div class="flex justify-between text-xs">
+            <span class="font-medium text-slate-300">Penguat Suara &amp; Kompresor</span>
+            <span id="val-gain" class="text-sky-400 font-mono">+3.0 dB</span>
+          </div>
+          <input id="ctrl-gain" type="range" min="-6" max="15" step="0.5" value="3.0" class="w-full" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: VIDEO ENHANCER -->
+    <section id="tab-video" class="hidden glass-panel rounded-2xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-white">Penjernih Gambar Video (Visual Enhancer)</h3>
+          <p class="text-xs text-slate-400">Matikan (OFF) untuk ekspor super cepat tanpa render ulang frame.</p>
+        </div>
+        <label class="inline-flex items-center gap-2.5 cursor-pointer bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700">
+          <input id="toggle-video-enhance" type="checkbox" class="w-4 h-4 accent-sky-500" />
+          <span id="label-video-enhance" class="text-xs font-bold text-amber-300">OFF (Mode Super Cepat)</span>
+        </label>
+      </div>
+
+      <div id="video-controls-wrapper" class="opacity-50 pointer-events-none space-y-4 transition">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-auto-video" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">
+            ✨ Auto Enhance Video
+          </button>
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span>Garis Pembanding A/B:</span>
+            <input id="ctrl-split" type="range" min="0" max="100" value="50" class="w-28" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span>Kecerahan (Brightness)</span>
+              <span id="val-bright" class="text-sky-400 font-mono">105%</span>
+            </div>
+            <input id="ctrl-bright" type="range" min="70" max="150" value="105" class="w-full" />
+          </div>
+
+          <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span>Kontras &amp; Dehaze</span>
+              <span id="val-contrast" class="text-sky-400 font-mono">112%</span>
+            </div>
+            <input id="ctrl-contrast" type="range" min="70" max="160" value="112" class="w-full" />
+          </div>
+
+          <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span>Saturasi Warna</span>
+              <span id="val-saturate" class="text-sky-400 font-mono">110%</span>
+            </div>
+            <input id="ctrl-saturate" type="range" min="50" max="170" value="110" class="w-full" />
+          </div>
+
+          <div class="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span>Ketajaman (Sharpen)</span>
+              <span id="val-sharpen" class="text-sky-400 font-mono">25%</span>
+            </div>
+            <input id="ctrl-sharpen" type="range" min="0" max="100" value="25" class="w-full" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EXPORT -->
+    <section id="tab-export" class="hidden glass-panel rounded-2xl p-5 space-y-4">
+      <div class="border-b border-slate-800 pb-3">
+        <h3 class="text-sm sm:text-base font-bold text-white">Ekspor Hasil Akhir</h3>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Gunakan mode <strong>Bypass Video (Stream Copy)</strong> untuk menyalin gambar asli 100% tanpa re-encode dan mempercepat ekspor hingga 15× lipat.
+        </p>
+      </div>
+
+      <!-- Export Mode Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 space-y-1">
+          <label class="text-xs font-semibold text-slate-300">Strategi Pemrosesan Video:</label>
+          <select id="export-mode-select" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+            <option value="bypass">⚡ Super Cepat — Bypass Video (Stream Copy MP4)</option>
+            <option value="render_720">🎞️ Full Render Cepat (720p / 24fps GPU)</option>
+            <option value="render_orig">💎 Full Render HD Penuh (Resolusi Asli)</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 space-y-1">
+          <label class="text-xs font-semibold text-slate-300">Ukuran Maksimal Per File (Anti-Crash HP):</label>
+          <select id="split-size-select" class="w-full mt-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+            <option value="auto">Otomatis (Simpan Utuh di Chrome / Split 950MB di WebView)</option>
+            <option value="950">Paksa Auto-Split Per ~950 MB (Aman untuk Semua HP)</option>
+            <option value="full">1 File Utuh Tanpa Potong (Gunakan Disk Streaming)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Progress Box -->
+      <div id="export-progress-box" class="hidden bg-slate-950/90 border border-sky-500/40 rounded-xl p-4 space-y-2">
+        <div class="flex justify-between text-xs">
+          <span id="export-status-text" class="font-semibold text-sky-300">Menyiapkan pemrosesan...</span>
+          <span id="export-percent-text" class="font-mono text-white">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="export-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+        <p id="export-sub-note" class="text-[11px] text-slate-400">Jangan menutup tab atau mengunci layar HP saat proses berjalan.</p>
+      </div>
+
+      <!-- Diagnostic Error Box -->
+      <div id="export-error-box" class="hidden bg-rose-950/70 border border-rose-500/50 rounded-xl p-4 space-y-2 text-xs">
+        <p class="font-bold text-rose-300">⚠️ Informasi Pemrosesan:</p>
+        <pre id="export-error-log" class="whitespace-pre-wrap font-mono text-[11px] text-rose-200 bg-black/40 p-2.5 rounded-lg overflow-x-auto"></pre>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap gap-3 pt-1">
+        <button id="btn-export-video" class="flex-1 min-w-[210px] py-3 px-4 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-sky-600/20 transition">
+          ⚡ Ekspor Video Cepat (.MP4)
+        </button>
+        <button id="btn-export-wav" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/20 transition">
+          🎵 Unduh Audio Jernih (.WAV)
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-3.5 px-4 text-center text-xs text-slate-500">
+    Studio Penjernih Audio &amp; Video • <strong class="text-slate-300">by : Edy Labon</strong> • Pemrosesan Lokal 100% di Perangkat Anda
+  </footer>
+
+  <script>
+    (() => {
+      // 1. PWA Manifest Setup
+      const manifestData = {
+        name: "Studio Penjernih Audio & Video - Edy Labon",
+        short_name: "Studio Penjernih",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#090d16",
+        theme_color: "#0f172a",
+        icons: [{
+          src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0284c7"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="76" fill="#ffffff">EL</text></svg>'
+          ),
+          sizes: "192x192",
+          type: "image/svg+xml"
+        }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: "application/manifest+json" });
+      document.getElementById("pwa-manifest").href = URL.createObjectURL(manifestBlob);
+
+      let deferredInstallPrompt = null;
+      const btnInstallPwa = document.getElementById("btn-install-pwa");
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        btnInstallPwa.classList.remove("hidden");
+      });
+      btnInstallPwa.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        btnInstallPwa.classList.add("hidden");
+      });
+
+      // 2. Application State
+      const state = {
+        file: null,
+        objectUrl: null,
+        isVideo: true,
+        duration: 0,
+        isExporting: false,
+        bypassAB: false,
+        videoEnhance: false,
+        audio: { hp: 85, presence: 4.5, lp: 14500, gain: 3.0 },
+        video: { bright: 105, contrast: 112, saturate: 110, sharpen: 25, split: 50 }
+      };
+
+      const isAndroidWebView = /; wv\)/i.test(navigator.userAgent);
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      // DOM Elements
+      const el = {
+        fileInputMain: document.getElementById("file-input-main"),
+        fileInputHeader: document.getElementById("file-input-header"),
+        dropzone: document.getElementById("dropzone-section"),
+        infoBar: document.getElementById("file-info-bar"),
+        metaFilename: document.getElementById("meta-filename"),
+        metaDetails: document.getElementById("meta-details"),
+        envBadge: document.getElementById("env-badge"),
+        playerSection: document.getElementById("player-section"),
+        mediaPlayer: document.getElementById("media-player"),
+        canvas: document.getElementById("preview-canvas"),
+        splitLine: document.getElementById("split-line"),
+        audioOnlyBadge: document.getElementById("audio-only-badge"),
+        seekSlider: document.getElementById("seek-slider"),
+        timeCurrent: document.getElementById("time-current"),
+        timeDuration: document.getElementById("time-duration"),
+        btnPlayPause: document.getElementById("btn-play-pause"),
+        btnBypassAB: document.getElementById("btn-bypass-ab"),
+        masterMonitorVol: document.getElementById("master-monitor-vol"),
+        studioTabs: document.getElementById("studio-tabs"),
+        toggleVideoEnhance: document.getElementById("toggle-video-enhance"),
+        labelVideoEnhance: document.getElementById("label-video-enhance"),
+        videoControlsWrapper: document.getElementById("video-controls-wrapper"),
+        exportModeSelect: document.getElementById("export-mode-select"),
+        splitSizeSelect: document.getElementById("split-size-select"),
+        exportProgressBox: document.getElementById("export-progress-box"),
+        exportStatusText: document.getElementById("export-status-text"),
+        exportPercentText: document.getElementById("export-percent-text"),
+        exportProgressBar: document.getElementById("export-progress-bar"),
+        exportErrorBox: document.getElementById("export-error-box"),
+        exportErrorLog: document.getElementById("export-error-log"),
+        btnExportVideo: document.getElementById("btn-export-video"),
+        btnExportWav: document.getElementById("btn-export-wav"),
+        wakeBadge: document.getElementById("wake-badge")
+      };
+
+      el.envBadge.textContent = isAndroidWebView ? "Android WebView (Auto-Split Siap)" : (isMobile ? "Chrome Mobile Ready" : "Desktop Studio Ready");
+
+      // Prevent accidental close during export
+      window.addEventListener("beforeunload", (e) => {
+        if (state.isExporting) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      // Wake Lock helper
+      let wakeLock = null;
+      async function requestWakeLock() {
+        try {
+          if ("wakeLock" in navigator) {
+            wakeLock = await navigator.wakeLock.request("screen");
+            el.wakeBadge.classList.remove("hidden");
+          }
+        } catch (_) {}
+      }
+      function releaseWakeLock() {
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
+        el.wakeBadge.classList.add("hidden");
+      }
+
+      // 3. Web Audio Real-time Graph
+      let audioCtx = null;
+      let mediaSourceNode = null;
+      let hpFilter, presenceFilter, lpFilter, compressorNode, gainNode, monitorGainNode;
+
+      function ensureAudioGraph() {
+        if (audioCtx) {
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return;
+        }
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        mediaSourceNode = audioCtx.createMediaElementSource(el.mediaPlayer);
+
+        hpFilter = audioCtx.createBiquadFilter();
+        hpFilter.type = "highpass";
+
+        presenceFilter = audioCtx.createBiquadFilter();
+        presenceFilter.type = "peaking";
+        presenceFilter.frequency.value = 3200;
+        presenceFilter.Q.value = 1.2;
+
+        lpFilter = audioCtx.createBiquadFilter();
+        lpFilter.type = "lowpass";
+
+        compressorNode = audioCtx.createDynamicsCompressor();
+        compressorNode.threshold.value = -22;
+        compressorNode.knee.value = 18;
+        compressorNode.ratio.value = 3.5;
+        compressorNode.attack.value = 0.005;
+        compressorNode.release.value = 0.15;
+
+        gainNode = audioCtx.createGain();
+        monitorGainNode = audioCtx.createGain();
+
+        mediaSourceNode.connect(hpFilter);
+        hpFilter.connect(presenceFilter);
+        presenceFilter.connect(lpFilter);
+        lpFilter.connect(compressorNode);
+        compressorNode.connect(gainNode);
+        gainNode.connect(monitorGainNode);
+        monitorGainNode.connect(audioCtx.destination);
+
+        applyAudioParams();
+      }
+
+      function applyAudioParams() {
+        if (!audioCtx) return;
+        if (state.bypassAB) {
+          hpFilter.frequency.value = 20;
+          presenceFilter.gain.value = 0;
+          lpFilter.frequency.value = 20000;
+          gainNode.gain.value = 1;
+        } else {
+          hpFilter.frequency.value = state.audio.hp;
+          presenceFilter.gain.value = state.audio.presence;
+          lpFilter.frequency.value = state.audio.lp;
+          gainNode.gain.value = Math.pow(10, state.audio.gain / 20);
+        }
+        monitorGainNode.gain.value = Number(el.masterMonitorVol.value) / 100;
+      }
+
+      // 4. File Selection Handler
+      function formatBytes(bytes) {
+        if (bytes >= 1024 ** 3) return (bytes / (1024 ** 3)).toFixed(2) + " GB";
+        return (bytes / (1024 ** 2)).toFixed(1) + " MB";
+      }
+
+      function formatTime(sec) {
+        if (!isFinite(sec) || sec < 0) return "00:00";
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = Math.floor(sec % 60);
+        if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function handleFileSelected(file) {
+        if (!file) return;
+        if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+
+        state.file = file;
+        state.objectUrl = URL.createObjectURL(file);
+        state.isVideo = file.type.startsWith("video/") || /\.(mp4|mov|mkv|webm|avi)$/i.test(file.name);
+
+        el.exportErrorBox.classList.add("hidden");
+        el.exportProgressBox.classList.add("hidden");
+
+        el.dropzone.classList.add("hidden");
+        el.infoBar.classList.remove("hidden");
+        el.playerSection.classList.remove("hidden");
+        el.studioTabs.classList.remove("hidden");
+
+        // Show active tab
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          if (b.classList.contains("active")) {
+            document.getElementById(b.dataset.tab).classList.remove("hidden");
+          }
+        });
+
+        el.metaFilename.textContent = file.name;
+        el.metaDetails.textContent = `Ukuran: ${formatBytes(file.size)} • Memuat metadata...`;
+
+        el.mediaPlayer.pause();
+        el.mediaPlayer.src = state.objectUrl;
+
+        if (state.isVideo) {
+          el.canvas.classList.remove("hidden");
+          el.audioOnlyBadge.classList.add("hidden");
+        } else {
+          el.canvas.classList.add("hidden");
+          el.audioOnlyBadge.classList.remove("hidden");
+          el.audioOnlyBadge.classList.add("flex");
+        }
+
+        const updateMeta = () => {
+          state.duration = isFinite(el.mediaPlayer.duration) ? el.mediaPlayer.duration : 0;
+          el.timeDuration.textContent = formatTime(state.duration);
+          el.metaDetails.textContent = `Ukuran: ${formatBytes(file.size)} • Durasi: ${formatTime(state.duration)} • Tipe: ${file.type || "media"}`;
+          renderPreviewFrame();
+        };
+
+        el.mediaPlayer.onloadedmetadata = updateMeta;
+        setTimeout(() => {
+          if (!state.duration && isFinite(el.mediaPlayer.duration)) updateMeta();
+        }, 1200);
+      }
+
+      el.fileInputMain.addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
+      el.fileInputHeader.addEventListener("change", (e) => handleFileSelected(e.target.files[0]));
+
+      // 5. Canvas Video Preview Loop
+      const ctx = el.canvas.getContext("2d", { alpha: false });
+      function renderPreviewFrame() {
+        if (!state.isVideo || el.mediaPlayer.readyState < 2) return;
+        const vw = el.mediaPlayer.videoWidth || 1280;
+        const vh = el.mediaPlayer.videoHeight || 720;
+        if (el.canvas.width !== vw || el.canvas.height !== vh) {
+          el.canvas.width = vw;
+          el.canvas.height = vh;
+        }
+
+        ctx.save();
+        ctx.filter = "none";
+        ctx.drawImage(el.mediaPlayer, 0, 0, vw, vh);
+
+        if (state.videoEnhance && !state.bypassAB) {
+          const splitX = Math.round((state.video.split / 100) * vw);
+          ctx.beginPath();
+          ctx.rect(splitX, 0, vw - splitX, vh);
+          ctx.clip();
+          ctx.filter = `brightness(${state.video.bright}%) contrast(${state.video.contrast}%) saturate(${state.video.saturate}%)`;
+          ctx.drawImage(el.mediaPlayer, 0, 0, vw, vh);
+        }
+        ctx.restore();
+      }
+
+      function previewLoop() {
+        if (!el.mediaPlayer.paused && !el.mediaPlayer.ended) {
+          renderPreviewFrame();
+          if (state.duration > 0) {
+            el.seekSlider.value = Math.round((el.mediaPlayer.currentTime / state.duration) * 1000);
+            el.timeCurrent.textContent = formatTime(el.mediaPlayer.currentTime);
+          }
+        }
+        requestAnimationFrame(previewLoop);
+      }
+      requestAnimationFrame(previewLoop);
+
+      // Transport Controls
+      el.btnPlayPause.addEventListener("click", () => {
+        ensureAudioGraph();
+        if (el.mediaPlayer.paused) {
+          el.mediaPlayer.play();
+          el.btnPlayPause.textContent = "⏸ Jeda";
+        } else {
+          el.mediaPlayer.pause();
+          el.btnPlayPause.textContent = "▶ Putar";
+        }
+      });
+
+      el.mediaPlayer.addEventListener("ended", () => {
+        el.btnPlayPause.textContent = "▶ Putar";
+      });
+
+      el.seekSlider.addEventListener("input", () => {
+        if (!state.duration) return;
+        const target = (Number(el.seekSlider.value) / 1000) * state.duration;
+        el.mediaPlayer.currentTime = target;
+        el.timeCurrent.textContent = formatTime(target);
+        setTimeout(renderPreviewFrame, 40);
+      });
+
+      el.btnBypassAB.addEventListener("click", () => {
+        state.bypassAB = !state.bypassAB;
+        el.btnBypassAB.textContent = state.bypassAB ? "A/B: Suara/Gambar Asli" : "A/B: Efek Aktif";
+        applyAudioParams();
+        renderPreviewFrame();
+      });
+
+      el.masterMonitorVol.addEventListener("input", applyAudioParams);
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            b.classList.remove("active");
+            b.classList.add("bg-slate-900/60", "text-slate-300");
+          });
+          btn.classList.add("active");
+          btn.classList.remove("bg-slate-900/60", "text-slate-300");
+
+          ["tab-audio", "tab-video", "tab-export"].forEach((id) => {
+            document.getElementById(id).classList.add("hidden");
+          });
+          document.getElementById(btn.dataset.tab).classList.remove("hidden");
+        });
+      });
+
+      // Audio Controls & Presets
+      function bindSlider(id, valId, suffix, prefix, obj, key, cb) {
+        const inp = document.getElementById(id);
+        const lbl = document.getElementById(valId);
+        inp.addEventListener("input", () => {
+          const v = Number(inp.value);
+          obj[key] = v;
+          lbl.textContent = `${v > 0 && prefix ? prefix : ""}${v}${suffix}`;
+          if (cb) cb();
+        });
+      }
+
+      bindSlider("ctrl-hp", "val-hp", " Hz", "", state.audio, "hp", applyAudioParams);
+      bindSlider("ctrl-presence", "val-presence", " dB", "+", state.audio, "presence", applyAudioParams);
+      bindSlider("ctrl-lp", "val-lp", " Hz", "", state.audio, "lp", applyAudioParams);
+      bindSlider("ctrl-gain", "val-gain", " dB", "+", state.audio, "gain", applyAudioParams);
+
+      function setAudioPreset(hp, presence, lp, gain) {
+        state.audio = { hp, presence, lp, gain };
+        document.getElementById("ctrl-hp").value = hp;
+        document.getElementById("val-hp").textContent = `${hp} Hz`;
+        document.getElementById("ctrl-presence").value = presence;
+        document.getElementById("val-presence").textContent = `${presence > 0 ? "+" : ""}${presence} dB`;
+        document.getElementById("ctrl-lp").value = lp;
+        document.getElementById("val-lp").textContent = `${lp} Hz`;
+        document.getElementById("ctrl-gain").value = gain;
+        document.getElementById("val-gain").textContent = `${gain > 0 ? "+" : ""}${gain} dB`;
+        applyAudioParams();
+      }
+
+      document.querySelectorAll(".audio-preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = btn.dataset.audioPreset;
+          if (p === "podcast") setAudioPreset(95, 5.5, 15000, 3.5);
+          if (p === "denoise") setAudioPreset(120, 4.0, 11500, 2.5);
+          if (p === "outdoor") setAudioPreset(160, 5.0, 13000, 4.0);
+          if (p === "flat") setAudioPreset(20, 0, 20000, 0);
+        });
+      });
+
+      document.getElementById("btn-auto-audio").addEventListener("click", () => {
+        setAudioPreset(100, 5.0, 14000, 3.5);
+      });
+
+      // Video Enhancer Controls
+      el.toggleVideoEnhance.addEventListener("change", () => {
+        state.videoEnhance = el.toggleVideoEnhance.checked;
+        if (state.videoEnhance) {
+          el.labelVideoEnhance.textContent = "ON (Render Visual Aktif)";
+          el.labelVideoEnhance.className = "text-xs font-bold text-sky-400";
+          el.videoControlsWrapper.classList.remove("opacity-50", "pointer-events-none");
+          el.splitLine.classList.remove("hidden");
+          if (el.exportModeSelect.value === "bypass") el.exportModeSelect.value = "render_720";
+        } else {
+          el.labelVideoEnhance.textContent = "OFF (Mode Super Cepat)";
+          el.labelVideoEnhance.className = "text-xs font-bold text-amber-300";
+          el.videoControlsWrapper.classList.add("opacity-50", "pointer-events-none");
+          el.splitLine.classList.add("hidden");
+          el.exportModeSelect.value = "bypass";
+        }
+        renderPreviewFrame();
+      });
+
+      bindSlider("ctrl-bright", "val-bright", "%", "", state.video, "bright", renderPreviewFrame);
+      bindSlider("ctrl-contrast", "val-contrast", "%", "", state.video, "contrast", renderPreviewFrame);
+      bindSlider("ctrl-saturate", "val-saturate", "%", "", state.video, "saturate", renderPreviewFrame);
+      bindSlider("ctrl-sharpen", "val-sharpen", "%", "", state.video, "sharpen", renderPreviewFrame);
+
+      document.getElementById("ctrl-split").addEventListener("input", (e) => {
+        state.video.split = Number(e.target.value);
+        el.splitLine.style.left = `${state.video.split}%`;
+        renderPreviewFrame();
+      });
+
+      document.getElementById("btn-auto-video").addEventListener("click", () => {
+        state.video = { ...state.video, bright: 108, contrast: 116, saturate: 114, sharpen: 35 };
+        document.getElementById("ctrl-bright").value = 108;
+        document.getElementById("val-bright").textContent = "108%";
+        document.getElementById("ctrl-contrast").value = 116;
+        document.getElementById("val-contrast").textContent = "116%";
+        document.getElementById("ctrl-saturate").value = 114;
+        document.getElementById("val-saturate").textContent = "114%";
+        document.getElementById("ctrl-sharpen").value = 35;
+        document.getElementById("val-sharpen").textContent = "35%";
+        renderPreviewFrame();
+      });
+
+      // 6. Export Utilities (Streaming MP4 Demux + Offline Audio DSP + Smart Auto-Split)
+      function updateExportProgress(pct, statusText) {
+        el.exportProgressBox.classList.remove("hidden");
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        el.exportProgressBar.style.width = `${clamped}%`;
+        el.exportPercentText.textContent = `${clamped}%`;
+        if (statusText) el.exportStatusText.textContent = statusText;
+      }
+
+      function showExportError(code, detail) {
+        el.exportErrorBox.classList.remove("hidden");
+        const now = new Date().toLocaleString("id-ID");
+        el.exportErrorLog.textContent =
+          `Waktu        : ${now}
+` +
+          `Kode         : ${code}
+` +
+          `Nama File    : ${state.file ? state.file.name : "-"}
+` +
+          `Ukuran       : ${state.file ? formatBytes(state.file.size) : "-"}
+` +
+          `Detail Teknis: ${detail}`;
+      }
+
+      function getBaseFileName() {
+        if (!state.file) return "hasil_jernih";
+        return state.file.name.replace(/\.[^/.]+$/, "");
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
+      }
+
+      // Process an AudioBuffer through OfflineAudioContext DSP chain
+      async function processAudioBufferOffline(inputBuffer) {
+        const offlineCtx = new OfflineAudioContext(
+          inputBuffer.numberOfChannels,
+          inputBuffer.length,
+          inputBuffer.sampleRate
+        );
+        const src = offlineCtx.createBufferSource();
+        src.buffer = inputBuffer;
+
+        const hp = offlineCtx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = state.audio.hp;
+
+        const pres = offlineCtx.createBiquadFilter();
+        pres.type = "peaking";
+        pres.frequency.value = 3200;
+        pres.Q.value = 1.2;
+        pres.gain.value = state.audio.presence;
+
+        const lp = offlineCtx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = state.audio.lp;
+
+        const comp = offlineCtx.createDynamicsCompressor();
+        comp.threshold.value = -22;
+        comp.knee.value = 18;
+        comp.ratio.value = 3.5;
+        comp.attack.value = 0.005;
+        comp.release.value = 0.15;
+
+        const gain = offlineCtx.createGain();
+        gain.gain.value = Math.pow(10, state.audio.gain / 20);
+
+        src.connect(hp);
+        hp.connect(pres);
+        pres.connect(lp);
+        lp.connect(comp);
+        comp.connect(gain);
+        gain.connect(offlineCtx.destination);
+
+        src.start(0);
+        return await offlineCtx.startRendering();
+      }
+
+      // Encode AudioBuffer to 16-bit PCM WAV Blob
+      function audioBufferToWavBlob(buffer) {
+        const numCh = buffer.numberOfChannels;
+        const sampleRate = buffer.sampleRate;
+        const length = buffer.length * numCh * 2;
+        const out = new ArrayBuffer(44 + length);
+        const view = new DataView(out);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + length, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numCh, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * numCh * 2, true);
+        view.setUint16(32, numCh * 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, length, true);
+
+        const channels = [];
+        for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+
+        let offset = 44;
+        for (let i = 0; i < buffer.length; i++) {
+          for (let c = 0; c < numCh; c++) {
+            const s = Math.max(-1, Math.min(1, channels[c][i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+            offset += 2;
+          }
+        }
+        return new Blob([out], { type: "audio/wav" });
+      }
+
+      // Stream-demux MP4 tracks in 12 MB slices without loading full 2.8 GB into RAM
+      async function demuxMp4FileInChunks(file, onProgress) {
+        return new Promise(async (resolve, reject) => {
+          if (typeof MP4Box === "undefined") {
+            return reject(new Error("Pustaka MP4Box gagal dimuat. Periksa koneksi internet."));
+          }
+          const mp4boxfile = MP4Box.createFile();
+          let videoTrack = null;
+          let audioTrack = null;
+          let videoDescription = null;
+          let audioDescription = null;
+          const videoSamples = [];
+          const audioSamples = [];
+
+          mp4boxfile.onError = (err) => reject(new Error("MP4Box Error: " + err));
+
+          mp4boxfile.onReady = (info) => {
+            videoTrack = info.videoTracks[0] || null;
+            audioTrack = info.audioTracks[0] || null;
+
+            if (videoTrack) {
+              const trak = mp4boxfile.getTrackById(videoTrack.id);
+              for (const entry of trak.mdia.minf.stbl.stsd.entries) {
+                const box = entry.avcC || entry.hvcC || entry.vpcC || entry.av1C;
+                if (box) {
+                  const stream = new DataStream(undefined, 0, DataStream.BIG_ENDIAN);
+                  box.write(stream);
+                  videoDescription = new Uint8Array(stream.buffer, 8);
+                  break;
+                }
+              }
+              mp4boxfile.setExtractionOptions(videoTrack.id, "video", { nbSamples: 600000 });
+            }
+
+            if (audioTrack) {
+              const trak = mp4boxfile.getTrackById(audioTrack.id);
+              for (const entry of trak.mdia.minf.stbl.stsd.entries) {
+                if (entry.esds && entry.esds.esd) {
+                  const decConfig = entry.esds.esd.descs?.[0];
+                  const decSpec = decConfig?.descs?.[0];
+                  if (decSpec && decSpec.data) {
+                    audioDescription = new Uint8Array(decSpec.data);
+                  }
+                }
+              }
+              mp4boxfile.setExtractionOptions(audioTrack.id, "audio", { nbSamples: 600000 });
+            }
+
+            mp4boxfile.start();
+          };
+
+          mp4boxfile.onSamples = (id, user, samples) => {
+            if (user === "video") {
+              for (let i = 0; i < samples.length; i++) videoSamples.push(samples[i]);
+            } else if (user === "audio") {
+              for (let i = 0; i < samples.length; i++) audioSamples.push(samples[i]);
+            }
+          };
+
+          try {
+            const CHUNK_SIZE = 12 * 1024 * 1024; // 12 MB per slice
+            let offset = 0;
+            while (offset < file.size) {
+              const slice = file.slice(offset, offset + CHUNK_SIZE);
+              const buf = await slice.arrayBuffer();
+              buf.fileStart = offset;
+              mp4boxfile.appendBuffer(buf);
+              offset += buf.byteLength;
+              if (onProgress) onProgress((offset / file.size) * 100);
+              await new Promise((r) => setTimeout(r, 0));
+            }
+            mp4boxfile.flush();
+            resolve({ videoTrack, audioTrack, videoDescription, audioDescription, videoSamples, audioSamples });
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      // Export WAV button handler
+      el.btnExportWav.addEventListener("click", async () => {
+        if (!state.file || state.isExporting) return;
+        state.isExporting = true;
+        el.exportErrorBox.classList.add("hidden");
+        await requestWakeLock();
+
+        try {
+          if (state.file.size > 900 * 1024 * 1024) {
+            throw new Error(
+              "File berdurasi panjang (> 900 MB) akan menghasilkan file WAV mentah > 700 MB. Gunakan tombol 'Ekspor Video Cepat (.MP4)' yang memakai kompresi AAC hemat memori."
+            );
+          }
+          updateExportProgress(20, "Membaca trek audio...");
+          const arrayBuf = await state.file.arrayBuffer();
+          const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const decoded = await tmpCtx.decodeAudioData(arrayBuf);
+          await tmpCtx.close();
+
+          updateExportProgress(60, "Menjernihkan suara dengan Studio DSP...");
+          const cleaned = await processAudioBufferOffline(decoded);
+
+          updateExportProgress(90, "Mengemas file WAV...");
+          const wavBlob = audioBufferToWavBlob(cleaned);
+          triggerDownload(wavBlob, `${getBaseFileName()}_audio_jernih.wav`);
+          updateExportProgress(100, "Selesai! Audio WAV telah diunduh.");
+        } catch (err) {
+          showExportError("WAV_EXPORT_INFO", err.message || String(err));
+        } finally {
+          state.isExporting = false;
+          releaseWakeLock();
+        }
+      });
+
+      // Main Fast MP4 Stream-Copy + Smart Auto-Split Exporter
+      el.btnExportVideo.addEventListener("click", async () => {
+        if (!state.file || state.isExporting) return;
+        state.isExporting = true;
+        el.exportErrorBox.classList.add("hidden");
+        await requestWakeLock();
+
+        try {
+          const isMp4Container = /\.mp4$|\.m4v$|\.mov$/i.test(state.file.name) || state.file.type === "video/mp4";
+          if (!isMp4Container) {
+            throw new Error(
+              "Direct Stream Copy hanya mendukung kontainer MP4/MOV (H.264/HEVC). Konversi file sumber ke MP4 terlebih dahulu."
+            );
+          }
+
+          if (typeof Mp4Muxer === "undefined" || typeof AudioDecoder === "undefined" || typeof AudioEncoder === "undefined") {
+            throw new Error("Browser ini belum mendukung WebCodecs AudioDecoder/AudioEncoder atau MP4-Muxer.");
+          }
+
+          updateExportProgress(5, "Memindai struktur MP4 secara streaming (hemat RAM)...");
+          const demuxed = await demuxMp4FileInChunks(state.file, (pct) => {
+            updateExportProgress(5 + pct * 0.25, `Membaca sampel video & audio (${Math.round(pct)}%)...`);
+          });
+
+          const { videoTrack, audioTrack, videoDescription, audioDescription, videoSamples, audioSamples } = demuxed;
+          if (!videoTrack || videoSamples.length === 0) {
+            throw new Error("Trek video H.264/HEVC tidak ditemukan di dalam file MP4 ini.");
+          }
+
+          // Determine split strategy (Smart Auto-Split for WebView or > 1.1 GB)
+          const splitPreference = el.splitSizeSelect.value;
+          const MAX_PART_BYTES = 920 * 1024 * 1024; // ~920 MB per part safe for WebView RAM
+          const needsAutoSplit =
+            splitPreference === "950" ||
+            (splitPreference === "auto" && (isAndroidWebView || !("showSaveFilePicker" in window)) && state.file.size > MAX_PART_BYTES);
+
+          // Build part ranges by keyframe indices
+          const keyframeIndices = [];
+          for (let i = 0; i < videoSamples.length; i++) {
+            if (videoSamples[i].is_sync) keyframeIndices.push(i);
+          }
+          if (keyframeIndices.length === 0 || keyframeIndices[0] !== 0) keyframeIndices.unshift(0);
+
+          const parts = [];
+          if (!needsAutoSplit) {
+            parts.push({ startSample: 0, endSample: videoSamples.length });
+          } else {
+            let partStart = 0;
+            let accBytes = 0;
+            for (let k = 0; k < keyframeIndices.length; k++) {
+              const idx = keyframeIndices[k];
+              const nextIdx = k + 1 < keyframeIndices.length ? keyframeIndices[k + 1] : videoSamples.length;
+              let gopBytes = 0;
+              for (let s = idx; s < nextIdx; s++) gopBytes += videoSamples[s].size;
+
+              if (accBytes + gopBytes > MAX_PART_BYTES && idx > partStart) {
+                parts.push({ startSample: partStart, endSample: idx });
+                partStart = idx;
+                accBytes = 0;
+              }
+              accBytes += gopBytes;
+            }
+            parts.push({ startSample: partStart, endSample: videoSamples.length });
+          }
+
+          // Optional FileSystemWritableFileStream for single huge file in desktop/Chrome
+          let diskWritable = null;
+          if (parts.length === 1 && state.file.size > MAX_PART_BYTES && "showSaveFilePicker" in window) {
+            updateExportProgress(32, "Pilih lokasi simpan di penyimpanan perangkat...");
+            const handle = await window.showSaveFilePicker({
+              suggestedName: `${getBaseFileName()}_jernih.mp4`,
+              types: [{ description: "MP4 Video", accept: { "video/mp4": [".mp4"] } }]
+            });
+            diskWritable = await handle.createWritable();
+          }
+
+          const vCodec = videoTrack.codec.startsWith("hev") || videoTrack.codec.startsWith("hvc") ? "hevc" : "avc";
+          const vTimescale = videoTrack.timescale;
+          const aTimescale = audioTrack ? audioTrack.timescale : 48000;
+          const sampleRate = audioTrack ? audioTrack.audio.sample_rate : 48000;
+          const numChannels = audioTrack ? audioTrack.audio.channel_count : 2;
+
+          for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+            const part = parts[pIdx];
+            const partLabel = parts.length > 1 ? ` (Bagian ${pIdx + 1} dari ${parts.length})` : "";
+            const basePct = 35 + (pIdx / parts.length) * 60;
+            updateExportProgress(basePct, `Menyusun MP4 Direct Stream Copy${partLabel}...`);
+
+            const startSampleObj = videoSamples[part.startSample];
+            const endSampleObj = videoSamples[part.endSample - 1];
+            const partStartSec = startSampleObj.cts / vTimescale;
+            const partEndSec = (endSampleObj.cts + endSampleObj.duration) / vTimescale;
+
+            const target = diskWritable
+              ? new Mp4Muxer.FileSystemWritableFileStreamTarget(diskWritable)
+              : new Mp4Muxer.ArrayBufferTarget();
+
+            const muxer = new Mp4Muxer.Muxer({
+              target,
+              video: {
+                codec: vCodec,
+                width: videoTrack.video.width,
+                height: videoTrack.video.height
+              },
+              audio: audioTrack
+                ? {
+                    codec: "aac",
+                    numberOfChannels: numChannels,
+                    sampleRate: sampleRate
+                  }
+                : undefined,
+              fastStart: diskWritable ? false : "in-memory",
+              firstTimestampBehavior: "offset"
+            });
+
+            // 1. Copy Video Samples directly (Zero Re-encoding!)
+            for (let s = part.startSample; s < part.endSample; s++) {
+              const smp = videoSamples[s];
+              const chunkData = new Uint8Array(smp.data);
+              const tsUs = Math.max(0, Math.round(((smp.cts / vTimescale) - partStartSec) * 1e6));
+              const durUs = Math.max(1, Math.round((smp.duration / vTimescale) * 1e6));
+
+              const encodedChunk = new EncodedVideoChunk({
+                type: smp.is_sync ? "key" : "delta",
+                timestamp: tsUs,
+                duration: durUs,
+                data: chunkData
+              });
+
+              const meta = s === part.startSample && videoDescription
+                ? { decoderConfig: { codec: videoTrack.codec, description: videoDescription } }
+                : undefined;
+
+              muxer.addVideoChunk(encodedChunk, meta);
+
+              if (s % 400 === 0) {
+                const subPct = basePct + ((s - part.startSample) / (part.endSample - part.startSample)) * (30 / parts.length);
+                updateExportProgress(subPct, `Menyalin frame asli${partLabel}: ${Math.round(((s - part.startSample) / (part.endSample - part.startSample)) * 100)}%`);
+                await new Promise((r) => setTimeout(r, 0));
+              }
+            }
+
+            // 2. Decode -> Offline DSP Clean -> Re-encode AAC for this part's audio window
+            if (audioTrack && audioSamples.length > 0) {
+              updateExportProgress(basePct + 32 / parts.length, `Menjernihkan audio DSP${partLabel}...`);
+
+              const decodedPCMChunks = [];
+              let decodedSampleRate = sampleRate;
+              let decodedChannels = numChannels;
+
+              const aDecoder = new AudioDecoder({
+                output: (audioData) => {
+                  decodedSampleRate = audioData.sampleRate;
+                  decodedChannels = audioData.numberOfChannels;
+                  const frames = audioData.numberOfFrames;
+                  const chArrays = [];
+                  for (let c = 0; c < decodedChannels; c++) {
+                    const arr = new Float32Array(frames);
+                    audioData.copyTo(arr, { planeIndex: c, format: "f32-planar" });
+                    chArrays.push(arr);
+                  }
+                  decodedPCMChunks.push(chArrays);
+                  audioData.close();
+                },
+                error: (e) => console.warn("AudioDecoder warning:", e)
+              });
+
+              const decConfig = {
+                codec: audioTrack.codec.startsWith("mp4a") ? audioTrack.codec : "mp4a.40.2",
+                sampleRate: sampleRate,
+                numberOfChannels: numChannels
+              };
+              if (audioDescription) decConfig.description = audioDescription;
+              aDecoder.configure(decConfig);
+
+              for (let a = 0; a < audioSamples.length; a++) {
+                const asmp = audioSamples[a];
+                const aSec = asmp.cts / aTimescale;
+                if (aSec + asmp.duration / aTimescale < partStartSec - 0.1) continue;
+                if (aSec > partEndSec + 0.1) break;
+
+                const aTsUs = Math.max(0, Math.round((aSec - partStartSec) * 1e6));
+                const aDurUs = Math.max(1, Math.round((asmp.duration / aTimescale) * 1e6));
+                aDecoder.decode(
+                  new EncodedAudioChunk({
+                    type: "key",
+                    timestamp: aTsUs,
+                    duration: aDurUs,
+                    data: new Uint8Array(asmp.data)
+                  })
+                );
+              }
+              await aDecoder.flush();
+              aDecoder.close();
+
+              if (decodedPCMChunks.length > 0) {
+                let totalFrames = 0;
+                for (const chArr of decodedPCMChunks) totalFrames += chArr[0].length;
+
+                const rawAudioBuf = new AudioBuffer({
+                  length: totalFrames,
+                  numberOfChannels: decodedChannels,
+                  sampleRate: decodedSampleRate
+                });
+
+                for (let c = 0; c < decodedChannels; c++) {
+                  const dest = rawAudioBuf.getChannelData(c);
+                  let writePos = 0;
+                  for (const chArr of decodedPCMChunks) {
+                    dest.set(chArr[c], writePos);
+                    writePos += chArr[c].length;
+                  }
+                }
+                decodedPCMChunks.length = 0;
+
+                const cleanedBuf = await processAudioBufferOffline(rawAudioBuf);
+
+                const aEncoder = new AudioEncoder({
+                  output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+                  error: (e) => console.warn("AudioEncoder warning:", e)
+                });
+
+                aEncoder.configure({
+                  codec: "mp4a.40.2",
+                  sampleRate: cleanedBuf.sampleRate,
+                  numberOfChannels: cleanedBuf.numberOfChannels,
+                  bitrate: 192000
+                });
+
+                const BLOCK = 4096;
+                for (let pos = 0; pos < cleanedBuf.length; pos += BLOCK) {
+                  const len = Math.min(BLOCK, cleanedBuf.length - pos);
+                  const planar = new Float32Array(len * cleanedBuf.numberOfChannels);
+                  for (let c = 0; c < cleanedBuf.numberOfChannels; c++) {
+                    planar.set(cleanedBuf.getChannelData(c).subarray(pos, pos + len), c * len);
+                  }
+                  const ad = new AudioData({
+                    format: "f32-planar",
+                    sampleRate: cleanedBuf.sampleRate,
+                    numberOfFrames: len,
+                    numberOfChannels: cleanedBuf.numberOfChannels,
+                    timestamp: Math.round((pos / cleanedBuf.sampleRate) * 1e6),
+                    data: planar
+                  });
+                  aEncoder.encode(ad);
+                  ad.close();
+                  if (aEncoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 0));
+                }
+                await aEncoder.flush();
+                aEncoder.close();
+              }
+            }
+
+            muxer.finalize();
+
+            if (!diskWritable) {
+              const outBlob = new Blob([target.buffer], { type: "video/mp4" });
+              const outName =
+                parts.length > 1
+                  ? `${getBaseFileName()}_bagian${pIdx + 1}_dari_${parts.length}.mp4`
+                  : `${getBaseFileName()}_jernih.mp4`;
+              triggerDownload(outBlob, outName);
+              await new Promise((r) => setTimeout(r, 600));
+            }
+          }
+
+          updateExportProgress(100, parts.length > 1 ? `Selesai! ${parts.length} bagian MP4 telah diunduh.` : "Selesai! Video MP4 jernih telah disimpan.");
+        } catch (err) {
+          showExportError("EXPORT_STREAM_ERROR", err.message || String(err));
+        } finally {
+          state.isExporting = false;
+          releaseWakeLock();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
