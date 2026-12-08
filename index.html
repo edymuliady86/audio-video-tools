@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
@@ -4155,23 +4156,26 @@
           try {
             const trak = mp4boxfile.getTrackById(audioTrack.id);
             const entry = trak?.mdia?.minf?.stbl?.stsd?.entries?.[0];
-            const box = entry?.esds;
-            if (box && typeof DataStream !== 'undefined') {
-              const stream = new DataStream(undefined, 0, DataStream.BIG_ENDIAN);
-              box.write(stream);
-              description = new Uint8Array(stream.buffer, 8);
+            const decSpec = entry?.esds?.esd?.descs?.[0]?.descs?.[0];
+            if (decSpec && decSpec.data && decSpec.data.length > 0) {
+              description = new Uint8Array(decSpec.data);
             }
           } catch (_) {}
 
-          const config = {
-            codec: audioTrack.codec || 'mp4a.40.2',
+          const baseCodec = (audioTrack.codec && audioTrack.codec.startsWith('mp4a')) ? audioTrack.codec : 'mp4a.40.2';
+          let config = {
+            codec: baseCodec,
             sampleRate,
             numberOfChannels: numChannels
           };
           if (description) config.description = description;
 
           try {
-            const sup = await AudioDecoder.isConfigSupported(config);
+            let sup = await AudioDecoder.isConfigSupported(config);
+            if (!sup.supported && config.description) {
+              delete config.description;
+              sup = await AudioDecoder.isConfigSupported(config);
+            }
             if (!sup.supported) {
               failed = true;
               return;
@@ -4212,11 +4216,7 @@
             });
             decoder.decode(chunk);
           }
-          mp4boxfile.releaseUsedSamples(id, samples[samples.length - 1].number + 1);
-        };
-
-        try {
-          const SLICE_SIZE = 12 * 1024 * 1024;
+          const SLICE_SIZE = 8 * 1024 * 1024;
           for (let offset = 0; offset < file.size; offset += SLICE_SIZE) {
             if (failed || state.cancelExportRequested) break;
             await waitWhileDocumentHidden();
@@ -4224,6 +4224,10 @@
             const buf = await file.slice(offset, end).arrayBuffer();
             buf.fileStart = offset;
             mp4boxfile.appendBuffer(buf);
+            // Release consumed input buffers inside MP4Box MultiBufferStream to prevent 2.8GB OOM
+            if (mp4boxfile.stream && Array.isArray(mp4boxfile.stream.buffers) && mp4boxfile.stream.buffers.length > 2) {
+              mp4boxfile.stream.buffers.splice(0, mp4boxfile.stream.buffers.length - 1);
+            }
             if (onProgress) {
               onProgress(5 + (offset / file.size) * 20, `Mengekstrak trek audio (${Math.round((offset / file.size) * 100)}%)...`);
             }
@@ -4627,11 +4631,7 @@
             : undefined;
           muxer.addVideoChunk(rawChunk, meta);
           processedSamples++;
-        }
-        mp4boxfile.releaseUsedSamples(id, samples[samples.length - 1].number + 1);
-      };
-
-      const CHUNK_BYTES = 16 * 1024 * 1024;
+      const CHUNK_BYTES = 8 * 1024 * 1024;
       const fileSize = file.size;
       let offset = 0;
       const partLabel = timeRange ? ` [Bagian ${timeRange.partNum}/${timeRange.totalParts}]` : '';
@@ -4645,6 +4645,10 @@
         const sliceBuffer = await file.slice(offset, end).arrayBuffer();
         sliceBuffer.fileStart = offset;
         mp4boxfile.appendBuffer(sliceBuffer);
+        // Release consumed input buffers inside MP4Box MultiBufferStream to keep RAM under 50MB
+        if (mp4boxfile.stream && Array.isArray(mp4boxfile.stream.buffers) && mp4boxfile.stream.buffers.length > 2) {
+          mp4boxfile.stream.buffers.splice(0, mp4boxfile.stream.buffers.length - 1);
+        }
         offset = end;
 
         const readPct = 45 + (offset / fileSize) * 30;
@@ -4815,6 +4819,7 @@
       let dedicatedVideo = null;
       let videoEncoder = null;
       let audioEncoder = null;
+      let lastPathErrorDetail = '';
 
       try {
         const renderedAudio = await renderProcessedAudioBuffer((pct, msg) => {
@@ -4880,9 +4885,10 @@
               try { await directWritable.abort(); } catch (_) {}
             }
             if (remuxErr && remuxErr.message === 'CANCELLED') throw remuxErr;
+            lastPathErrorDetail = remuxErr && remuxErr.message ? remuxErr.message : String(remuxErr);
             const durSec = getSafeDuration(el.mediaPlayer) || 0;
             if (durSec > 300 || (state.file && state.file.size > 1.2 * 1024 * 1024 * 1024)) {
-              throw new Error(`LARGE_FILE_WEBVIEW_LIMIT: ${remuxErr.message}`);
+              throw new Error(`LARGE_FILE_WEBVIEW_LIMIT: ${lastPathErrorDetail}`);
             }
             console.warn('Direct MP4 remux tidak didukung untuk kontainer ini, beralih ke Fast GPU Re-encode:', remuxErr);
             updateExportProgress(48, 'Format non-MP4 terdeteksi — beralih ke Fast GPU Encoder...');
@@ -5060,6 +5066,9 @@
           await endExportProgress();
           return;
         }
+        if (!lastPathErrorDetail && err && err.message) {
+          lastPathErrorDetail = err.message;
+        }
         console.warn('WebCodecs MP4 beralih ke MediaRecorder:', err);
       } finally {
         if (videoEncoder && videoEncoder.state !== 'closed') {
@@ -5086,7 +5095,7 @@
           title: `File Besar (${formatBytes(fallbackSize)}) Melebihi Batas RAM Browser`,
           explanation: `Browser Anda membatasi memori satu tab sekitar 1.5 GB untuk pemrosesan video berdurasi panjang.`,
           solution: '1) Pastikan video berformat .MP4 (H.264/AAC) dan Penjernih Video dalam posisi OFF agar mode pemecahan otomatis aktif, ATAU 2) Klik tombol hijau "Unduh Audio (.WAV)" lalu gabungkan dengan video asli.',
-          rawDetails: `Durasi: ${fallbackDur.toFixed(1)}s | Ukuran: ${formatBytes(fallbackSize)}`
+          rawDetails: `Durasi: ${fallbackDur.toFixed(1)}s | Ukuran: ${formatBytes(fallbackSize)}${lastPathErrorDetail ? ' | Penyebab: ' + lastPathErrorDetail : ''}`
         });
         await endExportProgress();
         return;
