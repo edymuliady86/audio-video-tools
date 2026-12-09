@@ -4278,6 +4278,20 @@
 
         try {
           const SLICE_SIZE = 8 * 1024 * 1024;
+          // Pre-feed head (4 MB) & tail (16 MB) when moov atom is placed at the end of a large MP4 (e.g., mp4-muxer output)
+          if (file.size > 24 * 1024 * 1024) {
+            const headBuf = await file.slice(0, 4 * 1024 * 1024).arrayBuffer();
+            headBuf.fileStart = 0;
+            mp4boxfile.appendBuffer(headBuf);
+
+            if (!audioTrack) {
+              const tailStart = Math.max(4 * 1024 * 1024, file.size - 16 * 1024 * 1024);
+              const tailBuf = await file.slice(tailStart, file.size).arrayBuffer();
+              tailBuf.fileStart = tailStart;
+              mp4boxfile.appendBuffer(tailBuf);
+            }
+          }
+
           for (let offset = 0; offset < file.size; offset += SLICE_SIZE) {
             if (failed || state.cancelExportRequested) break;
             await waitWhileDocumentHidden();
@@ -4448,6 +4462,9 @@
         if (streamedAudio) {
           if (onProgress) onProgress(45, 'Pemrosesan DSP audio selesai...');
           return streamedAudio;
+        }
+        if (state.file.size > 350 * 1024 * 1024) {
+          throw new Error('STREAMING_AUDIO_EXTRACTION_FAILED: Trek audio AAC pada file MP4 > 350 MB tidak dapat diekstrak secara streaming. Pastikan file memiliki trek audio AAC yang valid.');
         }
       }
 
@@ -4704,6 +4721,20 @@
       };
 
       const CHUNK_BYTES = 8 * 1024 * 1024;
+      // Pre-feed head (4 MB) & tail (16 MB) so MP4Box immediately locates moov atom even when placed at end of file
+      if (file.size > 24 * 1024 * 1024) {
+        const headBuf = await file.slice(0, 4 * 1024 * 1024).arrayBuffer();
+        headBuf.fileStart = 0;
+        mp4boxfile.appendBuffer(headBuf);
+
+        if (!isReady) {
+          const tailStart = Math.max(4 * 1024 * 1024, file.size - 16 * 1024 * 1024);
+          const tailBuf = await file.slice(tailStart, file.size).arrayBuffer();
+          tailBuf.fileStart = tailStart;
+          mp4boxfile.appendBuffer(tailBuf);
+        }
+      }
+
       for (let offset = 0; offset < file.size; offset += CHUNK_BYTES) {
         if (demuxError || state.cancelExportRequested) break;
         await waitWhileDocumentHidden();
@@ -4825,9 +4856,19 @@
       await startExportProgress('Memulai pemrosesan video...');
 
       try {
-        const renderedAudio = await renderProcessedAudioBuffer((pct, msg) => {
-          updateExportProgress(pct, msg);
-        });
+        const p = getCurrentDspParams();
+        const renderedAudio = (state.file && state.file.size > 350 * 1024 * 1024)
+          ? await (async () => {
+              const streamed = await extractAndProcessAudioStreaming(state.file, p, (pct, msg) => updateExportProgress(pct, msg));
+              if (state.cancelExportRequested) throw new Error('CANCELLED');
+              if (!streamed) {
+                throw new Error('STREAMING_AUDIO_EXTRACTION_FAILED: Gagal membaca trek audio AAC secara streaming dari file MP4 > 350 MB.');
+              }
+              return streamed;
+            })()
+          : await renderProcessedAudioBuffer((pct, msg) => {
+              updateExportProgress(pct, msg);
+            });
 
         if (mode === 'bypass_fast') {
           const durSec = getSafeDuration(el.mediaPlayer) || renderedAudio.duration || 0;
